@@ -1,6 +1,7 @@
 package com.softwareverde.database.mysql.embedded.properties;
 
 import com.softwareverde.constable.list.List;
+import com.softwareverde.constable.list.mutable.MutableArrayList;
 import com.softwareverde.constable.list.mutable.MutableList;
 import com.softwareverde.database.mysql.embedded.os.OperatingSystemType;
 import com.softwareverde.database.properties.DatabaseProperties;
@@ -23,7 +24,7 @@ import java.util.Properties;
  * <p>For more information visit: https://dev.mysql.com/doc/refman/8.0/en/server-system-variables.html</p>
  */
 public class MutableEmbeddedDatabaseProperties extends MutableDatabaseProperties implements EmbeddedDatabaseProperties {
-    public static final Integer DEFAULT_PORT = 3306;
+    public static final int DEFAULT_PORT = 3306;
 
     protected static void _addArgumentIfNotNull(final MutableList<String> arguments, final String argumentName, final Object value) {
         if (value != null) {
@@ -47,7 +48,7 @@ public class MutableEmbeddedDatabaseProperties extends MutableDatabaseProperties
     protected File _dataDirectory;
     protected final Properties _connectionProperties = new Properties();
 
-    protected final MutableList<String> _arguments = new MutableList<>(0);
+    protected final MutableArrayList<String> _arguments = new MutableArrayList<>(0);
     protected Long _maxConnectionCount;
     protected Long _maxAllowedPacketByteCount;
     protected Long _keyBufferByteCount;
@@ -88,7 +89,7 @@ public class MutableEmbeddedDatabaseProperties extends MutableDatabaseProperties
     protected Boolean _performanceSchemaIsEnabled;
 
     protected MutableList<String> _getArguments() {
-        final MutableList<String> arguments = new MutableList<>(_arguments);
+        final MutableArrayList<String> arguments = new MutableArrayList<>(_arguments);
 
         _addArgumentIfNotNull(arguments, "--port", _port);
         _addArgumentIfNotNull(arguments, "--max_allowed_packet", _maxAllowedPacketByteCount);

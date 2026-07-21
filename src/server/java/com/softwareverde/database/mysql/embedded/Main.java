@@ -38,9 +38,9 @@ public class Main {
         databaseProperties.setInstallationDirectory(installationDirectory);
 
         final Integer databaseVersion = 1;
-        final DatabaseInitializer<Connection> databaseInitializer = new MysqlDatabaseInitializer(null, databaseVersion, new DatabaseInitializer.DatabaseUpgradeHandler<Connection>() {
+        final DatabaseInitializer databaseInitializer = new MysqlDatabaseInitializer(null, databaseVersion, new DatabaseInitializer.DatabaseUpgradeHandler() {
             @Override
-            public Boolean onUpgrade(final DatabaseConnection<Connection> maintenanceDatabaseConnection, final Integer previousVersion, final Integer requiredVersion) {
+            public boolean onUpgrade(final DatabaseConnection maintenanceDatabaseConnection, final int previousVersion, final int requiredVersion) {
                 return (previousVersion <= databaseVersion);
             }
         });

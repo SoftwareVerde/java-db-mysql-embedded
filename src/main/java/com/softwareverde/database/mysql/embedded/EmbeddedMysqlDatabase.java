@@ -19,7 +19,6 @@ import com.softwareverde.util.Util;
 import com.softwareverde.util.Version;
 import com.softwareverde.util.timer.NanoTimer;
 
-import java.sql.Connection;
 import java.util.Properties;
 
 public class EmbeddedMysqlDatabase extends MysqlDatabase {
@@ -45,7 +44,7 @@ public class EmbeddedMysqlDatabase extends MysqlDatabase {
 
     protected final OperatingSystemSpecificMysqlDatabase _delegate;
     protected final EmbeddedDatabaseProperties _databaseProperties;
-    protected final DatabaseInitializer<Connection> _databaseInitializer;
+    protected final DatabaseInitializer _databaseInitializer;
 
     protected void _deleteTestDatabase(final MysqlDatabaseConnection databaseConnection) throws Exception {
         databaseConnection.executeDdl("DROP DATABASE IF EXISTS `test`");
@@ -98,7 +97,7 @@ public class EmbeddedMysqlDatabase extends MysqlDatabase {
         final MysqlDatabaseConnectionFactory rootDatabaseConnectionFactory = new MysqlDatabaseConnectionFactory(_databaseProperties.getHostname(), _port, _databaseProperties.getSchema(), rootDatabaseCredentials.username, rootDatabaseCredentials.password, _connectionProperties);
         final MysqlDatabaseConnectionFactory databaseConnectionFactory = new MysqlDatabaseConnectionFactory(_databaseProperties.getHostname(), _port, _databaseProperties.getSchema(), databaseCredentials.username, databaseCredentials.password, _connectionProperties);
 
-        Integer databaseVersionNumber = 0;
+        int databaseVersionNumber = 0;
 
         try {
             // Attempt to connect via root first since it should always have credentials (but may have been removed)...
@@ -158,7 +157,7 @@ public class EmbeddedMysqlDatabase extends MysqlDatabase {
     /**
      * Runs the databaseInitializer which handles application-level data upgrade triggers.
      */
-    protected void _initializeDatabase(final EmbeddedDatabaseProperties databaseProperties, final DatabaseInitializer<Connection> databaseInitializer, final Properties connectionProperties) throws Exception {
+    protected void _initializeDatabase(final EmbeddedDatabaseProperties databaseProperties, final DatabaseInitializer databaseInitializer, final Properties connectionProperties) throws Exception {
         final Integer databaseVersionNumber = _getDatabaseVersionNumber();
         if (databaseVersionNumber == 0) {
             Logger.info("Initializing database.");
@@ -176,13 +175,13 @@ public class EmbeddedMysqlDatabase extends MysqlDatabase {
             }
         }
 
-        final DatabaseCredentials maintenanceCredentials = databaseInitializer.getMaintenanceCredentials(databaseProperties);
+        final DatabaseCredentials maintenanceCredentials = databaseProperties.getMaintenanceCredentials();
         if (maintenanceCredentials != null) {
             // Switch over to the maintenance account for the database initialization...
             final MysqlDatabaseConnectionFactory maintenanceCredentialsDatabaseConnectionFactory = new MysqlDatabaseConnectionFactory(databaseProperties, maintenanceCredentials, connectionProperties);
             try (final MysqlDatabaseConnection maintenanceDatabaseConnection = maintenanceCredentialsDatabaseConnectionFactory.newConnection()) {
                 databaseInitializer.initializeDatabase(maintenanceDatabaseConnection);
-                final Integer postUpgradeDatabaseVersionNumber = databaseInitializer.getDatabaseVersionNumber(maintenanceDatabaseConnection);
+                final int postUpgradeDatabaseVersionNumber = databaseInitializer.getDatabaseVersionNumber(maintenanceDatabaseConnection);
                 if (postUpgradeDatabaseVersionNumber < 1) {
                     throw new DatabaseException("Database version must be set after first initialization.");
                 }
@@ -221,7 +220,7 @@ public class EmbeddedMysqlDatabase extends MysqlDatabase {
         Logger.debug("Database came online after " + nanoTimer.getMillisecondsElapsed() + "ms.");
     }
 
-    protected EmbeddedMysqlDatabase(final EmbeddedDatabaseProperties databaseProperties, final DatabaseInitializer<Connection> databaseInitializer, final OperatingSystemSpecificMysqlDatabaseFactory databaseFactory) {
+    protected EmbeddedMysqlDatabase(final EmbeddedDatabaseProperties databaseProperties, final DatabaseInitializer databaseInitializer, final OperatingSystemSpecificMysqlDatabaseFactory databaseFactory) {
         super(
             databaseProperties.getHostname(),
             databaseProperties.getPort(),
@@ -236,7 +235,7 @@ public class EmbeddedMysqlDatabase extends MysqlDatabase {
         _delegate = databaseFactory.newInstance(databaseProperties);
     }
 
-    public EmbeddedMysqlDatabase(final EmbeddedDatabaseProperties databaseProperties, final DatabaseInitializer<Connection> databaseInitializer) {
+    public EmbeddedMysqlDatabase(final EmbeddedDatabaseProperties databaseProperties, final DatabaseInitializer databaseInitializer) {
         this(databaseProperties, databaseInitializer, DEFAULT_DATABASE_FACTORY);
     }
 
