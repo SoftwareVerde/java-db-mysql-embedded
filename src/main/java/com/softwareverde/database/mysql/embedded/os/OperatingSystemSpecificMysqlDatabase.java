@@ -3,6 +3,7 @@ package com.softwareverde.database.mysql.embedded.os;
 import com.softwareverde.database.DatabaseException;
 import com.softwareverde.database.mysql.MysqlDatabaseConnection;
 import com.softwareverde.database.mysql.MysqlDatabaseConnectionFactory;
+import com.softwareverde.database.mysql.embedded.ProcessOutputLogger;
 import com.softwareverde.database.mysql.embedded.properties.EmbeddedDatabaseProperties;
 import com.softwareverde.database.properties.DatabaseCredentials;
 import com.softwareverde.database.query.Query;
@@ -53,7 +54,7 @@ public abstract class OperatingSystemSpecificMysqlDatabase {
     protected Process _process;
     protected OutputStream _processOutputStream;
     protected InputStream _processInputStream;
-    protected Thread _processInputReadThread;
+    protected ProcessOutputLogger _processInputReadThread;
 
     protected void _writeConfigFile(final String configurationFileName) {
         final File dataDirectory = _databaseProperties.getDataDirectory();
@@ -64,6 +65,15 @@ public abstract class OperatingSystemSpecificMysqlDatabase {
 
         Logger.debug("Writing config file to: " + configFileLocation);
         IoUtil.putFileContents(configFileLocation, configFileContents.getBytes(StandardCharsets.UTF_8));
+
+        { // MySQL ignores configuration files that are writable by another user, so the file is restricted to its owner.
+            final File configFile = new File(configFileLocation);
+            final boolean worldWriteWasRemoved = configFile.setWritable(false, false);
+            final boolean ownerWriteWasRestored = configFile.setWritable(true, true);
+            if (! (worldWriteWasRemoved && ownerWriteWasRestored)) {
+                Logger.warn("Unable to restrict permissions of config file: " + configFileLocation);
+            }
+        }
     }
 
     protected void _writeDataDirectoryVersion() {
@@ -393,8 +403,19 @@ public abstract class OperatingSystemSpecificMysqlDatabase {
         } while (nanoTimer.getMillisecondsElapsed() < timeoutMs);
 
         if (nanoTimer.getMillisecondsElapsed() >= timeoutMs) {
-            throw new DatabaseException("Server failed to come online after " + timeoutMs + "ms.");
+            throw new DatabaseException("Server failed to come online after " + timeoutMs + "ms." + "\n" + _getProcessStateDescription() + "\n" + _processInputReadThread.getOutput());
         }
+    }
+
+    protected String _getProcessStateDescription() {
+        final Process process = _process;
+        if (process == null) { return ""; }
+
+        if (process.isAlive()) {
+            return "The run script is still running.";
+        }
+
+        return ("The run script exited with code " + process.exitValue() + ".");
     }
 
     public void setTimeoutMs(final Long timeoutMs) {

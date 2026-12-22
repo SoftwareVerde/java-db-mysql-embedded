@@ -3,6 +3,7 @@ package com.softwareverde.database.mysql.embedded.os;
 import com.softwareverde.database.mysql.embedded.ProcessOutputLogger;
 import com.softwareverde.database.mysql.embedded.properties.EmbeddedDatabaseProperties;
 import com.softwareverde.logging.Logger;
+import com.softwareverde.util.Util;
 import com.softwareverde.util.timer.NanoTimer;
 
 import java.io.File;
@@ -13,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 
 public class UnixMysqlDatabase extends OperatingSystemSpecificMysqlDatabase {
     protected static final String CONFIGURATION_FILE_NAME = "mysql.conf";
+    protected static final long PROCESS_OUTPUT_DRAIN_TIMEOUT_MS = 1000L;
 
     public UnixMysqlDatabase(final EmbeddedDatabaseProperties databaseProperties) {
         super(databaseProperties);
@@ -57,11 +59,12 @@ public class UnixMysqlDatabase extends OperatingSystemSpecificMysqlDatabase {
             command[1] = dataDirectoryPath;
             command[2] = (port != null ? port.toString() : "");
         }
-        final Runtime runtime = Runtime.getRuntime();
         Logger.debug("Exec: " + String.join(" ", command));
         Process process = null;
         try {
-            process = runtime.exec(command);
+            final ProcessBuilder processBuilder = new ProcessBuilder(command);
+            processBuilder.redirectErrorStream(true); // The init script reports bootstrap failures on stderr, which was otherwise discarded.
+            process = processBuilder.start();
 
             try (
                 final InputStream inputStream = process.getInputStream();
@@ -76,12 +79,14 @@ public class UnixMysqlDatabase extends OperatingSystemSpecificMysqlDatabase {
 
                 final boolean initWasSuccessful = process.waitFor(_timeoutMs, TimeUnit.MILLISECONDS);
                 if (! initWasSuccessful) {
-                    throw new RuntimeException("Unable to initialize database. Init failed after timeout.");
+                    throw new RuntimeException("Unable to initialize database. Init failed after timeout.\n" + processOutputLogger.getOutput());
                 }
 
-                final boolean resultCodeWasSuccessful = (process.exitValue() == 0);
-                if (! resultCodeWasSuccessful) {
-                    throw new RuntimeException("Unable to initialize database. Init script failed.");
+                _awaitProcessOutput(processOutputLogger);
+
+                final int exitCode = process.exitValue();
+                if (exitCode != 0) {
+                    throw new RuntimeException("Unable to initialize database. Init script failed (exit code " + exitCode + ").\n" + processOutputLogger.getOutput());
                 }
             }
         }
@@ -97,6 +102,15 @@ public class UnixMysqlDatabase extends OperatingSystemSpecificMysqlDatabase {
 
         nanoTimer.stop();
         Logger.debug("Database installed in " + nanoTimer.getMillisecondsElapsed() + "ms.");
+    }
+
+    protected static void _awaitProcessOutput(final ProcessOutputLogger processOutputLogger) {
+        try {
+            processOutputLogger.join(PROCESS_OUTPUT_DRAIN_TIMEOUT_MS); // Allow the reader thread to drain output written immediately before the child exited.
+        }
+        catch (final InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override
@@ -171,9 +185,10 @@ public class UnixMysqlDatabase extends OperatingSystemSpecificMysqlDatabase {
             }
             command = file.getPath();
         }
-        final Runtime runtime = Runtime.getRuntime();
         Logger.debug("Exec: " + command);
-        _process = runtime.exec(command);
+        final ProcessBuilder processBuilder = new ProcessBuilder(command);
+        processBuilder.redirectErrorStream(true); // The run script reports startup failures on stderr, which was otherwise discarded.
+        _process = processBuilder.start();
 
         _processOutputStream = _process.getOutputStream();
         _processInputStream = _process.getInputStream();
