@@ -12,16 +12,9 @@ compileJava {
     targetCompatibility = JavaVersion.VERSION_11
 }
 
-configurations {
-    serverImplementation.extendsFrom implementation
-    serverRuntimeOnly.extendsFrom runtimeOnly
-
-    testImplementation.extendsFrom serverImplementation
-}
-
 repositories {
     mavenCentral()
-    maven { url 'https://jitpack.io' }
+    maven { url = uri('https://jitpack.io') }
 }
 
 dependencies {
@@ -58,15 +51,21 @@ sourceSets {
         runtimeClasspath += sourceSets.server.output
     }
 }
+configurations {
+    serverImplementation.extendsFrom implementation
+    serverRuntimeOnly.extendsFrom runtimeOnly
 
-task copyDependencies(type: Copy) {
+    testImplementation.extendsFrom serverImplementation
+}
+
+tasks.register('copyDependencies', Copy) {
     from (configurations.compileClasspath + configurations.runtimeClasspath)
-    into "$buildDir/libs/libs"
+    into(layout.buildDirectory.dir('libs/libs'))
 
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-task makeServerJar(type: Jar) {
+tasks.register('makeServerJar', Jar) {
     manifest {
         attributes  'Implementation-Title': 'Java MySQL Embedded Database',
                     'Implementation-Version': archiveVersion,
@@ -83,7 +82,7 @@ task makeServerJar(type: Jar) {
     with jar
 }
 
-task makeJar(type: Jar) {
+tasks.register('makeJar', Jar) {
     manifest {
         attributes  'Implementation-Title': 'Java MySQL Embedded Database',
                     'Implementation-Version': archiveVersion
@@ -99,14 +98,14 @@ task makeJar(type: Jar) {
 tasks.withType(Test) {
     testLogging {
         events "passed", "skipped", "failed", "standardOut"
-        showExceptions true
-        exceptionFormat "full"
-        showCauses true
-        showStackTraces true
+        showExceptions = true
+        exceptionFormat = "full"
+        showCauses = true
+        showStackTraces = true
 
         debug {
             events "started", "passed", "skipped", "failed", "standardOut", "standardError"
-            exceptionFormat "full"
+            exceptionFormat = "full"
         }
         info.events = debug.events
         info.exceptionFormat = debug.exceptionFormat
@@ -126,19 +125,9 @@ tasks.withType(Javadoc) {
     options.addStringOption('Xdoclint:none', '-quiet')
 }
 
-task sourcesJar(type: Jar, dependsOn: classes) {
-    archiveClassifier = 'sources'
-    from sourceSets.main.allSource
-}
-
-task javadocJar(type: Jar, dependsOn: javadoc) {
-    archiveClassifier = 'javadoc'
-    from javadoc.destinationDir
-}
-
-artifacts {
-    archives sourcesJar
-    archives javadocJar
+java {
+    withSourcesJar()
+    withJavadocJar()
 }
 
 publishing {
